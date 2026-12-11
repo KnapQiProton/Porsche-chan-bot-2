@@ -15,42 +15,28 @@ if (!fs.existsSync(serverFile)) {
   console.log("[Bootstrap] Menjalankan build otomatis untuk Pterodactyl...");
   console.log("==================================================");
 
-  let buildSuccess = false;
+  // Batasi heap agar vite/esbuild tidak kehabisan RAM di container 512MB
+  const buildEnv = {
+    ...process.env,
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, "--max-old-space-size=384"]
+      .filter(Boolean)
+      .join(" "),
+  };
 
-  // 1. Coba pnpm run build terlebih dahulu
   try {
-    console.log("[Bootstrap] Mencoba build dengan pnpm...");
-    const pnpmRes = spawnSync("pnpm", ["run", "build"], {
+    console.log("[Bootstrap] Menjalankan build dengan npm...");
+    const npmRes = spawnSync("npm", ["run", "build"], {
       stdio: "inherit",
       shell: true,
+      env: buildEnv,
     });
-    if (pnpmRes.status === 0) {
-      buildSuccess = true;
-      console.log("[Bootstrap] Build dengan pnpm berhasil!");
+    if (npmRes.status === 0) {
+      console.log("[Bootstrap] Build dengan npm berhasil!");
     } else {
-      console.warn(`[Bootstrap] pnpm selesai dengan kode keluar ${pnpmRes.status}. Beralih ke npm...`);
+      console.error(`[Bootstrap] npm run build gagal dengan kode keluar ${npmRes.status}.`);
     }
   } catch (err) {
-    console.warn("[Bootstrap] pnpm tidak tersedia atau gagal dijalankan:", err.message);
-  }
-
-  // 2. Fallback ke npm run build jika pnpm gagal atau tidak tersedia
-  if (!buildSuccess) {
-    try {
-      console.log("[Bootstrap] Menjalankan fallback build dengan npm...");
-      const npmRes = spawnSync("npm", ["run", "build"], {
-        stdio: "inherit",
-        shell: true,
-      });
-      if (npmRes.status === 0) {
-        buildSuccess = true;
-        console.log("[Bootstrap] Build dengan npm berhasil!");
-      } else {
-        console.error(`[Bootstrap] npm run build gagal dengan kode keluar ${npmRes.status}.`);
-      }
-    } catch (err) {
-      console.error("[Bootstrap] npm gagal dijalankan:", err.message);
-    }
+    console.error("[Bootstrap] npm gagal dijalankan:", err.message);
   }
 
   // Verifikasi akhir apakah file target benar-benar terbentuk
